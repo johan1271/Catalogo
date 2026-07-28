@@ -1,0 +1,49 @@
+---
+import { photo, photoSrcset } from '../lib/images.js';
+
+const { product, index = 0 } = Astro.props;
+const src = photo(product.id, 1, 600, true);
+const srcset = photoSrcset(product.id, 1, [300, 600, 900], true);
+const discount = product.oldPrice
+  ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100)
+  : 0;
+---
+
+<li
+  class="card"
+  data-product
+  data-category={product.category}
+  data-brand={product.brand}
+  data-sizes={product.sizes.join('|')}
+  data-price={product.price}
+>
+  <a class="card__link" href={`/product/${product.id}/`}>
+    <div class="card__frame">
+      <span class="card__eyelet" aria-hidden="true"></span>
+      {discount > 0 && <span class="label card__discount">−{discount}%</span>}
+      <img
+        class="card__photo"
+        src={src}
+        srcset={srcset}
+        sizes="(max-width: 640px) 45vw, 260px"
+        alt={product.name}
+        loading={index < 4 ? 'eager' : 'lazy'}
+        decoding="async"
+        width="600"
+        height="800"
+      />
+    </div>
+
+    <div class="card__info">
+      {product.brand && <p class="label card__brand">{product.brand}</p>}
+      <h2 class="card__name">{product.name}</h2>
+      <p class="label card__sizes">
+        {product.sizes.length ? `Tallas ${product.sizes.join(' · ')}` : 'Talla única'}
+      </p>
+      <div class="card__prices">
+        <span class="card__price">{product.priceText}</span>
+        {product.oldPrice > 0 && <span class="card__old-price">{product.oldPriceText}</span>}
+      </div>
+    </div>
+  </a>
+</li>

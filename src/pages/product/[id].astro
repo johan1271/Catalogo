@@ -1,0 +1,193 @@
+---
+import Base from '../../layouts/Base.astro';
+import SizeGuide from '../../components/SizeGuide.astro';
+import { getProducts } from '../../lib/products.js';
+import { photo } from '../../lib/images.js';
+import { WHATSAPP, SITE_NAME } from '../../config.js';
+
+export async function getStaticPaths() {
+  const products = await getProducts();
+  return products.map((product) => ({ params: { id: product.id }, props: { product } }));
+}
+
+const { product } = Astro.props;
+const gallery = Array.from({ length: product.photoCount }, (_, i) => ({
+  large: photo(product.id, i + 1, 1000, false),
+  thumb: photo(product.id, i + 1, 140, true),
+}));
+---
+
+<Base title={product.name} description={product.description || product.name}>
+  <div class="wrap">
+    <p class="label crumb"><a href="/">← Volver al catálogo</a></p>
+
+    <article
+      class="product"
+      data-product
+      data-name={product.name}
+      data-brand={product.brand}
+      data-price={product.priceText}
+      data-ref={product.id}
+      data-whatsapp={WHATSAPP}
+      data-store={SITE_NAME}
+    >
+      <div class="gallery">
+        <div class="gallery__main">
+          <img
+            id="main-photo"
+            src={gallery[0].large}
+            alt={product.name}
+            width="1000"
+            height="1333"
+            fetchpriority="high"
+          />
+        </div>
+
+        {
+          gallery.length > 1 && (
+            <div class="gallery__thumbs" role="group" aria-label="Más fotos">
+              {gallery.map((shot, i) => (
+                <button
+                  class="gallery__thumb"
+                  type="button"
+                  data-photo={shot.large}
+                  aria-current={i === 0 ? 'true' : 'false'}
+                  aria-label={`Foto ${i + 1}`}
+                >
+                  <img src={shot.thumb} alt="" width="140" height="187" loading="lazy" />
+                </button>
+              ))}
+            </div>
+          )
+        }
+      </div>
+
+      <div class="product__panel">
+        {product.brand && <p class="label product__brand">{product.brand}</p>}
+        <h1 class="product__name">{product.name}</h1>
+
+        <div class="product__prices">
+          <span class="product__price">{product.priceText}</span>
+          {product.oldPrice > 0 && <span class="product__old-price">{product.oldPriceText}</span>}
+        </div>
+
+        {product.description && <p class="product__desc">{product.description}</p>}
+
+        <div class="block">
+          <div class="block__title">
+            <p class="label">Talla <span id="chosen-size"></span></p>
+            <button class="guide-link" type="button" data-open-guide>Ver guía de tallas</button>
+          </div>
+
+          <div class="sizes" role="group" aria-label="Elige tu talla">
+            {
+              product.sizes.length ? (
+                product.sizes.map((size) => (
+                  <button class="size" type="button" data-size={size} aria-pressed="false">
+                    {size}
+                  </button>
+                ))
+              ) : (
+                <button class="size" type="button" data-size="Única" aria-pressed="false">
+                  Única
+                </button>
+              )
+            }
+          </div>
+
+          {
+            product.sizeNote && (
+              <p class="note">
+                <strong>Ojo</strong>
+                <span>{product.sizeNote}</span>
+              </p>
+            )
+          }
+        </div>
+
+        <div class="block">
+          <a
+            class="order"
+            id="order"
+            href="#"
+            target="_blank"
+            rel="noopener"
+            aria-disabled="true"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M17.5 14.4c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.1-.2.3-.7.9-.9 1.1-.2.2-.3.3-.6.1-1.6-.8-2.7-1.9-3.4-3.4-.1-.3 0-.4.2-.6.2-.2.5-.6.7-.9.1-.2.2-.4 0-.7-.1-.3-.8-1.8-1-2.1-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-1.1 1.1-1.2 2.4-.7 3.8.5 1.4 1.5 2.8 2.6 3.9 1.5 1.5 3.1 2.4 5 2.7 1.3.2 2.4-.1 3.2-.9.3-.3.4-.7.4-1v-.5c0-.2 0-.4-.5-.5zM12 2a10 10 0 0 0-8.5 15.3L2 22l4.8-1.4A10 10 0 1 0 12 2z"
+              ></path>
+            </svg>
+            <span id="order-text">Elige tu talla</span>
+          </a>
+          <p class="label order__help">Te abrimos WhatsApp con el pedido escrito</p>
+        </div>
+
+        <p class="label" style="color: var(--indigo-soft)">Ref. {product.id}</p>
+      </div>
+    </article>
+  </div>
+
+  <SizeGuide type={product.sizeGuide} />
+</Base>
+
+<script>
+  const root = document.querySelector('[data-product]');
+  const link = document.getElementById('order');
+  const buttonText = document.getElementById('order-text');
+  const sizeLabel = document.getElementById('chosen-size');
+  let size = null;
+
+  function buildMessage() {
+    const d = root.dataset;
+    const lines = [
+      `¡Hola ${d.store}! Me interesa esta prenda 👇`,
+      '',
+      `▸ ${d.name}`,
+    ];
+    if (d.brand) lines.push(`▸ Marca: ${d.brand}`);
+    lines.push(`▸ Talla: ${size}`);
+    lines.push(`▸ Precio: ${d.price}`);
+    lines.push(`▸ Ref: ${d.ref}`);
+    lines.push('', window.location.href);
+    return lines.join('\n');
+  }
+
+  function update() {
+    if (!size) {
+      link.setAttribute('aria-disabled', 'true');
+      link.removeAttribute('href');
+      buttonText.textContent = 'Elige tu talla';
+      sizeLabel.textContent = '';
+      return;
+    }
+    link.setAttribute('aria-disabled', 'false');
+    link.href = `https://wa.me/${root.dataset.whatsapp}?text=${encodeURIComponent(buildMessage())}`;
+    buttonText.textContent = `Pedir talla ${size} por WhatsApp`;
+    sizeLabel.textContent = `· ${size}`;
+  }
+
+  for (const button of document.querySelectorAll('[data-size]')) {
+    button.addEventListener('click', () => {
+      size = button.dataset.size;
+      for (const other of document.querySelectorAll('[data-size]')) {
+        other.setAttribute('aria-pressed', String(other === button));
+      }
+      update();
+    });
+  }
+
+  // Gallery
+  const mainPhoto = document.getElementById('main-photo');
+  for (const thumb of document.querySelectorAll('[data-photo]')) {
+    thumb.addEventListener('click', () => {
+      mainPhoto.src = thumb.dataset.photo;
+      for (const other of document.querySelectorAll('[data-photo]')) {
+        other.setAttribute('aria-current', String(other === thumb));
+      }
+    });
+  }
+
+  update();
+</script>

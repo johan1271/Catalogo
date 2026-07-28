@@ -1,0 +1,171 @@
+---
+import Base from '../layouts/Base.astro';
+import ProductCard from '../components/ProductCard.astro';
+import { getProducts, getFilterOptions } from '../lib/products.js';
+import { SITE_TAGLINE } from '../config.js';
+
+const products = await getProducts();
+const { categories, brands, sizes } = getFilterOptions(products);
+---
+
+<Base>
+  <section class="hero">
+    <div class="wrap">
+      <h1 class="hero__title">
+        Prendas que ya<br />existen. <em>Segunda vuelta.</em>
+      </h1>
+      <p class="hero__lede">{SITE_TAGLINE}</p>
+    </div>
+  </section>
+
+  <section class="filters" aria-label="Filtros del catálogo">
+    <div class="wrap">
+      <div class="filters__group" role="group" aria-label="Categoría">
+        <span class="label filters__label">Prenda</span>
+        <button class="chip" type="button" data-filter="category" data-value="" aria-pressed="true">
+          Todo
+        </button>
+        {
+          categories.map((category) => (
+            <button class="chip" type="button" data-filter="category" data-value={category} aria-pressed="false">
+              {category}
+            </button>
+          ))
+        }
+      </div>
+
+      <div class="filters__group" role="group" aria-label="Talla">
+        <span class="label filters__label">Talla</span>
+        <button class="chip" type="button" data-filter="size" data-value="" aria-pressed="true">
+          Todas
+        </button>
+        {
+          sizes.map((size) => (
+            <button class="chip" type="button" data-filter="size" data-value={size} aria-pressed="false">
+              {size}
+            </button>
+          ))
+        }
+      </div>
+
+      {
+        brands.length > 1 && (
+          <div class="filters__group" role="group" aria-label="Marca">
+            <span class="label filters__label">Marca</span>
+            <button class="chip" type="button" data-filter="brand" data-value="" aria-pressed="true">
+              Todas
+            </button>
+            {brands.map((brand) => (
+              <button class="chip" type="button" data-filter="brand" data-value={brand} aria-pressed="false">
+                {brand}
+              </button>
+            ))}
+          </div>
+        )
+      }
+
+      <div class="filters__foot">
+        <p class="label filters__count" id="count" aria-live="polite">
+          {products.length} prendas
+        </p>
+        <button class="clear" type="button" id="clear" hidden>Quitar filtros</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <ul class="grid" id="grid">
+      {products.map((product, index) => <ProductCard product={product} index={index} />)}
+    </ul>
+
+    <div class="empty" id="empty" hidden>
+      <h2>Nada con esa combinación</h2>
+      <p>
+        Prueba con menos filtros, o escríbenos por WhatsApp y te contamos qué está
+        por entrar.
+      </p>
+      <button class="chip" type="button" data-clear-empty>Ver todo el catálogo</button>
+    </div>
+  </div>
+</Base>
+
+<script>
+  // These keys are also the query-string keys: ?category=jeans&size=M
+  const state = { category: '', size: '', brand: '' };
+
+  const cards = [...document.querySelectorAll('[data-product]')];
+  const countEl = document.getElementById('count');
+  const emptyEl = document.getElementById('empty');
+  const gridEl = document.getElementById('grid');
+  const clearButton = document.getElementById('clear');
+
+  function matches(card) {
+    const { category, brand, sizes } = card.dataset;
+    if (state.category && category !== state.category) return false;
+    if (state.brand && brand !== state.brand) return false;
+    if (state.size && !sizes.split('|').includes(state.size)) return false;
+    return true;
+  }
+
+  function apply() {
+    let visible = 0;
+    for (const card of cards) {
+      const ok = matches(card);
+      card.hidden = !ok;
+      if (ok) visible++;
+    }
+
+    countEl.textContent = visible === 1 ? '1 prenda' : `${visible} prendas`;
+    emptyEl.hidden = visible > 0;
+    gridEl.hidden = visible === 0;
+
+    const hasFilters = Object.values(state).some(Boolean);
+    clearButton.hidden = !hasFilters;
+
+    for (const button of document.querySelectorAll('[data-filter]')) {
+      const isActive = state[button.dataset.filter] === button.dataset.value;
+      button.setAttribute('aria-pressed', String(isActive));
+    }
+
+    writeToUrl();
+  }
+
+  function writeToUrl() {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(state)) {
+      if (value) params.set(key, value);
+    }
+    const query = params.toString();
+    history.replaceState(null, '', query ? `?${query}` : location.pathname);
+  }
+
+  function readFromUrl() {
+    const params = new URLSearchParams(location.search);
+    for (const key of Object.keys(state)) {
+      state[key] = params.get(key) ?? '';
+    }
+  }
+
+  for (const button of document.querySelectorAll('[data-filter]')) {
+    button.addEventListener('click', () => {
+      const { filter, value } = button.dataset;
+      // Tapping the active filter again turns it off.
+      state[filter] = state[filter] === value ? '' : value;
+      apply();
+    });
+  }
+
+  function clearAll() {
+    for (const key of Object.keys(state)) state[key] = '';
+    apply();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  clearButton.addEventListener('click', clearAll);
+  document
+    .querySelector('[data-clear-empty]')
+    ?.addEventListener('click', clearAll);
+
+  readFromUrl();
+  apply();
+</script>

@@ -1,0 +1,69 @@
+---
+import { SIZE_GUIDES } from '../data/sizes.js';
+
+const { type = 'top' } = Astro.props;
+const guide = SIZE_GUIDES[type] ?? SIZE_GUIDES.top;
+---
+
+<dialog class="guide" id="size-guide" aria-labelledby="guide-title">
+  <div class="guide__head">
+    <div>
+      <p class="label" style="color: var(--indigo-soft); margin: 0 0 0.2rem;">
+        Guía de tallas
+      </p>
+      <h2 class="guide__title" id="guide-title">{guide.title}</h2>
+    </div>
+    <button class="guide__close" type="button" data-close-guide aria-label="Cerrar">
+      ✕
+    </button>
+  </div>
+
+  <div class="guide__body">
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            {guide.columns.map((column) => <th scope="col">{column}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {
+            guide.rows.map((row) => (
+              <tr>
+                {row.map((cell, i) =>
+                  i === 0 ? <th scope="row">{cell}</th> : <td>{cell}</td>
+                )}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Cómo medirte</h3>
+    <ul>
+      {guide.howToMeasure.map((step) => <li>{step}</li>)}
+    </ul>
+
+    <p class="guide__disclaimer">
+      Las medidas son de referencia: cada marca talla distinto. Si tienes dudas,
+      escríbenos por WhatsApp con tus medidas y te decimos si te sirve.
+    </p>
+  </div>
+</dialog>
+
+<script>
+  const dialog = document.getElementById('size-guide');
+  if (dialog) {
+    document.querySelectorAll('[data-open-guide]').forEach((button) =>
+      button.addEventListener('click', () => dialog.showModal())
+    );
+    document.querySelectorAll('[data-close-guide]').forEach((button) =>
+      button.addEventListener('click', () => dialog.close())
+    );
+    // Close when clicking outside the content
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog) dialog.close();
+    });
+  }
+</script>

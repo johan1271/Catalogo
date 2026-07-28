@@ -1,0 +1,594 @@
+---
+// Internal uploader. The UI is in Spanish because the shop owner is the one using it.
+// Protect this route (and /api/*) with Cloudflare Access — see README step 6.
+import '../styles/global.css';
+import { SITE_NAME } from '../config.js';
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Subir fotos · {SITE_NAME}</title>
+  </head>
+  <body class="tool">
+    <header class="tool__head">
+      <h1>Subir fotos</h1>
+      <p class="label">{SITE_NAME}</p>
+    </header>
+
+    <main>
+      <!-- Paso 0: clave -->
+      <form id="gate">
+        <label class="field">
+          <span class="label">Clave</span>
+          <input type="password" id="token" autocomplete="current-password" required />
+        </label>
+        <button class="btn" type="submit">Entrar</button>
+        <p class="msg msg--bad" id="gate-error" hidden></p>
+      </form>
+
+      <!-- Paso 1..3 -->
+      <div id="app" hidden>
+        <section class="step">
+          <h2><span class="step__n">1</span> Elige la prenda</h2>
+          <input class="input" type="search" id="filter" placeholder="Buscar por nombre o marca…" />
+          <select class="input" id="product" size="8" aria-label="Prenda"></select>
+          <p class="msg" id="product-status">Cargando prendas de la hoja…</p>
+        </section>
+
+        <section class="step">
+          <h2><span class="step__n">2</span> Agrega las fotos</h2>
+          <p class="hint">
+            La primera es la portada del catálogo. Puedes reordenarlas con las flechas.
+            No hace falta renombrarlas ni recortarlas.
+          </p>
+          <label class="drop" id="drop">
+            <input type="file" id="files" accept="image/*" multiple hidden />
+            <span>Arrastra las fotos aquí, o haz clic para elegirlas</span>
+          </label>
+          <ol class="shots" id="shots"></ol>
+        </section>
+
+        <section class="step">
+          <h2><span class="step__n">3</span> Sube y publica</h2>
+          <button class="btn btn--go" type="button" id="upload" disabled>Subir fotos</button>
+          <div class="log" id="log" hidden></div>
+          <div id="after" hidden>
+            <p class="msg msg--good" id="count-note"></p>
+            <button class="btn" type="button" id="publish">Publicar cambios en la web</button>
+            <p class="hint">
+              Publica solo cuando ya hayas escrito <code>num_fotos</code> y
+              <code>activo</code> en la hoja. Tarda 1 o 2 minutos.
+            </p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <style>
+      .tool {
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--font-body);
+        max-width: 720px;
+        margin-inline: auto;
+        padding: 1.5rem 1rem 5rem;
+      }
+
+      .tool__head {
+        border-bottom: 2px solid var(--ink);
+        padding-bottom: 0.8rem;
+        margin-bottom: 1.5rem;
+      }
+
+      .tool__head h1 {
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 1.6rem;
+        letter-spacing: -0.02em;
+        margin: 0;
+      }
+
+      .tool__head .label {
+        color: var(--indigo);
+        margin: 0.2rem 0 0;
+      }
+
+      .step {
+        border-top: 1px dashed var(--ink);
+        padding-top: 1.1rem;
+        margin-top: 1.6rem;
+      }
+
+      .step:first-child {
+        border-top: 0;
+        margin-top: 0;
+        padding-top: 0;
+      }
+
+      .step h2 {
+        font-family: var(--font-display);
+        font-size: 1.1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        margin: 0 0 0.7rem;
+      }
+
+      .step__n {
+        display: grid;
+        place-items: center;
+        width: 1.6rem;
+        height: 1.6rem;
+        border-radius: 50%;
+        background: var(--ink);
+        color: var(--paper);
+        font-family: var(--font-label);
+        font-size: 0.8rem;
+      }
+
+      .hint {
+        font-size: 0.88rem;
+        color: #4a4a55;
+        margin: 0 0 0.8rem;
+      }
+
+      .field {
+        display: block;
+        margin-bottom: 0.7rem;
+      }
+
+      .input,
+      .field input {
+        width: 100%;
+        font: inherit;
+        padding: 0.6rem 0.7rem;
+        border: 1px solid var(--ink);
+        border-radius: var(--radius);
+        background: var(--white);
+        margin-bottom: 0.6rem;
+      }
+
+      select.input {
+        font-family: var(--font-label);
+        font-size: 0.85rem;
+      }
+
+      .btn {
+        font-family: var(--font-display);
+        font-weight: 700;
+        border: 0;
+        background: var(--ink);
+        color: var(--paper);
+        padding: 0.8rem 1.2rem;
+        cursor: pointer;
+        transition: background 0.18s;
+      }
+
+      .btn:hover:not(:disabled) {
+        background: var(--fuchsia);
+      }
+
+      .btn:disabled {
+        background: var(--paper-deep);
+        color: #79766c;
+        cursor: not-allowed;
+      }
+
+      .btn--go {
+        width: 100%;
+        font-size: 1.05rem;
+      }
+
+      .drop {
+        display: grid;
+        place-items: center;
+        text-align: center;
+        min-height: 7rem;
+        padding: 1rem;
+        border: 2px dashed var(--indigo-soft);
+        background: var(--white);
+        color: var(--indigo);
+        cursor: pointer;
+        font-size: 0.9rem;
+      }
+
+      .drop.is-over {
+        border-color: var(--fuchsia);
+        background: var(--wash);
+      }
+
+      .shots {
+        list-style: none;
+        margin: 0.8rem 0 0;
+        padding: 0;
+        display: grid;
+        gap: 0.5rem;
+      }
+
+      .shot {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        border: 1px solid var(--paper-deep);
+        background: var(--white);
+        padding: 0.45rem;
+      }
+
+      .shot img {
+        width: 54px;
+        height: 72px;
+        object-fit: cover;
+        flex: 0 0 auto;
+      }
+
+      .shot__n {
+        font-family: var(--font-label);
+        font-size: 0.75rem;
+        background: var(--ink);
+        color: var(--paper);
+        padding: 0.1rem 0.45rem;
+        flex: 0 0 auto;
+      }
+
+      .shot__name {
+        flex: 1;
+        font-size: 0.82rem;
+        overflow-wrap: anywhere;
+      }
+
+      .shot__cover {
+        font-family: var(--font-label);
+        font-size: 0.65rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--fuchsia);
+      }
+
+      .mini {
+        border: 1px solid var(--ink);
+        background: transparent;
+        width: 1.8rem;
+        height: 1.8rem;
+        cursor: pointer;
+        flex: 0 0 auto;
+        line-height: 1;
+      }
+
+      .mini:disabled {
+        opacity: 0.3;
+        cursor: not-allowed;
+      }
+
+      .log {
+        font-family: var(--font-label);
+        font-size: 0.78rem;
+        background: var(--white);
+        border: 1px solid var(--paper-deep);
+        padding: 0.7rem;
+        margin-top: 0.8rem;
+        display: grid;
+        gap: 0.3rem;
+        max-height: 15rem;
+        overflow-y: auto;
+      }
+
+      .msg {
+        font-size: 0.85rem;
+        margin: 0.6rem 0 0;
+      }
+
+      .msg--bad {
+        color: var(--fuchsia);
+        font-weight: 600;
+      }
+
+      .msg--good {
+        color: var(--indigo);
+        font-weight: 600;
+      }
+
+      code {
+        font-family: var(--font-label);
+        font-size: 0.85em;
+        background: var(--wash);
+        padding: 0.05rem 0.3rem;
+      }
+    </style>
+
+    <script>
+      import Papa from 'papaparse';
+      import { SHEET_CSV_URL } from '../config.js';
+
+      const TOKEN_KEY = 'uploadToken';
+      const MAX_PHOTOS = 12;
+
+      const el = (id) => document.getElementById(id);
+      const gate = el('gate');
+      const app = el('app');
+      const productSelect = el('product');
+      const shotList = el('shots');
+      const logBox = el('log');
+      const uploadButton = el('upload');
+
+      let token = sessionStorage.getItem(TOKEN_KEY) ?? '';
+      let products = [];
+      let shots = []; // { file, url }
+
+      // ── Clave ──────────────────────────────────────────────
+      function openApp() {
+        gate.hidden = true;
+        app.hidden = false;
+        loadProducts();
+      }
+
+      gate.addEventListener('submit', (e) => {
+        e.preventDefault();
+        token = el('token').value;
+        sessionStorage.setItem(TOKEN_KEY, token);
+        el('gate-error').hidden = true;
+        openApp();
+      });
+
+      // ── Prendas, leídas de la hoja publicada ───────────────
+      async function loadProducts() {
+        const status = el('product-status');
+        try {
+          const res = await fetch(SHEET_CSV_URL);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const parsed = Papa.parse(await res.text(), { header: true, skipEmptyLines: true });
+          products = parsed.data
+            .map((row) => ({
+              id: String(row.id ?? '').trim(),
+              name: String(row.nombre ?? '').trim(),
+              brand: String(row.marca ?? '').trim(),
+            }))
+            .filter((p) => p.id && p.name);
+          if (!products.length) throw new Error('la hoja no tiene filas con id y nombre');
+          renderProducts('');
+          status.textContent = `${products.length} prendas en la hoja.`;
+        } catch (err) {
+          status.textContent = `No se pudo leer la hoja: ${err.message}`;
+          status.className = 'msg msg--bad';
+        }
+      }
+
+      function renderProducts(query) {
+        const q = query.trim().toLowerCase();
+        const shown = q
+          ? products.filter((p) => `${p.name} ${p.brand} ${p.id}`.toLowerCase().includes(q))
+          : products;
+        productSelect.innerHTML = '';
+        for (const p of shown) {
+          const option = document.createElement('option');
+          option.value = p.id;
+          option.textContent = p.brand ? `${p.name} — ${p.brand}` : p.name;
+          productSelect.append(option);
+        }
+        refreshUploadButton();
+      }
+
+      el('filter').addEventListener('input', (e) => renderProducts(e.target.value));
+      productSelect.addEventListener('change', refreshUploadButton);
+
+      // ── Fotos elegidas ─────────────────────────────────────
+      const drop = el('drop');
+      const fileInput = el('files');
+
+      drop.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', () => addFiles(fileInput.files));
+
+      for (const type of ['dragenter', 'dragover']) {
+        drop.addEventListener(type, (e) => {
+          e.preventDefault();
+          drop.classList.add('is-over');
+        });
+      }
+      for (const type of ['dragleave', 'drop']) {
+        drop.addEventListener(type, () => drop.classList.remove('is-over'));
+      }
+      drop.addEventListener('drop', (e) => {
+        e.preventDefault();
+        addFiles(e.dataTransfer.files);
+      });
+
+      function addFiles(fileList) {
+        for (const file of fileList) {
+          if (!file.type.startsWith('image/')) continue;
+          if (shots.length >= MAX_PHOTOS) break;
+          shots.push({ file, url: URL.createObjectURL(file) });
+        }
+        renderShots();
+      }
+
+      function move(from, to) {
+        if (to < 0 || to >= shots.length) return;
+        [shots[from], shots[to]] = [shots[to], shots[from]];
+        renderShots();
+      }
+
+      function renderShots() {
+        shotList.innerHTML = '';
+        shots.forEach((shot, i) => {
+          const li = document.createElement('li');
+          li.className = 'shot';
+
+          const number = document.createElement('span');
+          number.className = 'shot__n';
+          number.textContent = `${i + 1}.jpg`;
+
+          const img = document.createElement('img');
+          img.src = shot.url;
+          img.alt = '';
+
+          const name = document.createElement('span');
+          name.className = 'shot__name';
+          name.textContent = shot.file.name;
+          if (i === 0) {
+            const tag = document.createElement('span');
+            tag.className = 'shot__cover';
+            tag.textContent = ' portada';
+            name.append(tag);
+          }
+
+          const up = button('↑', () => move(i, i - 1), i === 0);
+          const down = button('↓', () => move(i, i + 1), i === shots.length - 1);
+          const remove = button('✕', () => {
+            URL.revokeObjectURL(shot.url);
+            shots.splice(i, 1);
+            renderShots();
+          });
+
+          li.append(number, img, name, up, down, remove);
+          shotList.append(li);
+        });
+        refreshUploadButton();
+      }
+
+      function button(text, onClick, disabled = false) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'mini';
+        b.textContent = text;
+        b.disabled = disabled;
+        b.addEventListener('click', onClick);
+        return b;
+      }
+
+      function refreshUploadButton() {
+        uploadButton.disabled = !(productSelect.value && shots.length);
+        uploadButton.textContent = shots.length
+          ? `Subir ${shots.length} ${shots.length === 1 ? 'foto' : 'fotos'}`
+          : 'Subir fotos';
+      }
+
+      // ── Subida ─────────────────────────────────────────────
+      function log(text, kind = '') {
+        logBox.hidden = false;
+        const line = document.createElement('div');
+        if (kind) line.className = `msg--${kind}`;
+        line.textContent = text;
+        logBox.append(line);
+        logBox.scrollTop = logBox.scrollHeight;
+        return line;
+      }
+
+      async function sign(id, index) {
+        const res = await fetch('/api/sign', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-upload-token': token },
+          body: JSON.stringify({ id, index }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+        return data;
+      }
+
+      /** XHR rather than fetch, because fetch cannot report upload progress. */
+      function putFile(signed, file, onProgress) {
+        return new Promise((resolve, reject) => {
+          const form = new FormData();
+          form.append('file', file);
+          form.append('api_key', signed.apiKey);
+          for (const [k, v] of Object.entries(signed.params)) form.append(k, v);
+          form.append('signature', signed.signature);
+
+          const xhr = new XMLHttpRequest();
+          xhr.open('POST', signed.uploadUrl);
+          xhr.upload.addEventListener('progress', (e) => {
+            if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+          });
+          xhr.addEventListener('load', () => {
+            let body = {};
+            try {
+              body = JSON.parse(xhr.responseText);
+            } catch {}
+            if (xhr.status >= 200 && xhr.status < 300) resolve(body);
+            else reject(new Error(body?.error?.message ?? `Cloudinary respondió ${xhr.status}`));
+          });
+          xhr.addEventListener('error', () => reject(new Error('Fallo de red al subir')));
+          xhr.send(form);
+        });
+      }
+
+      uploadButton.addEventListener('click', async () => {
+        const id = productSelect.value;
+        if (!id) return;
+
+        uploadButton.disabled = true;
+        logBox.hidden = false;
+        logBox.innerHTML = '';
+        el('after').hidden = true;
+
+        const delivered = [];
+        let failed = 0;
+
+        for (let i = 0; i < shots.length; i++) {
+          const n = i + 1;
+          const line = log(`${n}.jpg — firmando…`);
+          try {
+            const signed = await sign(id, n);
+            line.textContent = `${n}.jpg — subiendo 0%`;
+            await putFile(signed, shots[i].file, (pct) => {
+              line.textContent = `${n}.jpg — subiendo ${pct}%`;
+            });
+            line.textContent = `✓ ${n}.jpg listo`;
+            line.className = 'msg--good';
+            delivered.push(signed.deliveryUrl);
+          } catch (err) {
+            failed++;
+            line.textContent = `✗ ${n}.jpg — ${err.message}`;
+            line.className = 'msg--bad';
+            if (err.message === 'Clave incorrecta.') {
+              sessionStorage.removeItem(TOKEN_KEY);
+              log('Vuelve a cargar la página e ingresa la clave otra vez.', 'bad');
+              break;
+            }
+          }
+        }
+
+        // Confirm the photos really answer on the URL the catalog will request.
+        if (delivered.length) {
+          log('Verificando que las fotos respondan…');
+          for (const url of delivered) {
+            const ok = await fetch(url, { cache: 'no-store' })
+              .then((r) => r.ok)
+              .catch(() => false);
+            log(`${ok ? '✓' : '✗'} ${url}`, ok ? 'good' : 'bad');
+          }
+        }
+
+        uploadButton.disabled = false;
+
+        if (!failed && delivered.length) {
+          el('count-note').textContent =
+            `Escribe ${delivered.length} en la columna num_fotos de la fila "${id}", y SI en activo.`;
+          el('after').hidden = false;
+        }
+      });
+
+      // ── Publicar ───────────────────────────────────────────
+      el('publish').addEventListener('click', async () => {
+        const publishButton = el('publish');
+        publishButton.disabled = true;
+        try {
+          const res = await fetch('/api/publish', {
+            method: 'POST',
+            headers: { 'x-upload-token': token },
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+          log('✓ Publicando. En 1 o 2 minutos está en la web.', 'good');
+        } catch (err) {
+          log(`✗ No se pudo publicar: ${err.message}`, 'bad');
+        }
+        publishButton.disabled = false;
+      });
+
+      if (token) openApp();
+    </script>
+  </body>
+</html>

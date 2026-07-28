@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+  <rect width="600" height="800" fill="#e2dfd6" />
+  <g stroke="#7d8fc0" stroke-width="1.5" fill="none" opacity="0.7">
+    <path d="M230 250 l70 -40 70 40 40 90 -50 25 v240 h-200 v-240 l-50 -25z" />
+    <circle cx="300" cy="222" r="26" />
+  </g>
+  <text x="300" y="700" text-anchor="middle" font-family="ui-monospace, monospace"
+        font-size="20" letter-spacing="3" fill="#26356b">SIN FOTO</text>
+</svg>
