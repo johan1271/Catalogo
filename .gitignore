@@ -4,6 +4,6 @@ dist/
 .DS_Store
 npm-debug.log*
 
-# Local secrets for wrangler (Cloudinary API secret, upload password)
+# Local env for wrangler (see .dev.vars.example)
 .dev.vars
 .wrangler/

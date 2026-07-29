@@ -7,10 +7,10 @@
 # storage.rules. These three are only needed by /api/publish.
 
 # Same apiKey as FIREBASE_CONFIG in src/config.js. Used to validate ID tokens.
-FIREBASE_API_KEY=
+FIREBASE_API_KEY=AIzaSyAYQbMQuN3drObE7L9KsoUNTRdjOoUnreI
 
 # Comma-separated. Must match the emails in firestore.rules and storage.rules.
 ADMIN_EMAILS=johan1271@hotmail.com
 
 # Cloudflare Pages → Settings → Builds & deployments → Deploy hooks.
-DEPLOY_HOOK_URL=
+DEPLOY_HOOK_URL=https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/07a2d94a-cfb8-4aa3-bd74-199a30f4e796

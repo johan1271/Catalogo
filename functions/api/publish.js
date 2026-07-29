@@ -60,7 +60,18 @@ export async function onRequest({ request, env }) {
   try {
     res = await fetch(env.DEPLOY_HOOK_URL, { method: 'POST' });
   } catch (err) {
-    return json({ error: `No se pudo llamar al deploy hook: ${err.message}` }, 502);
+    // The Workers runtime reports DNS and connection failures as an opaque
+    // "internal error; reference = ...", which reads like a bug in this endpoint.
+    // It almost always means DEPLOY_HOOK_URL is unset, a placeholder, or unreachable.
+    return json(
+      {
+        error:
+          `No se pudo contactar el deploy hook (${err.message}). ` +
+          `Revisa que DEPLOY_HOOK_URL sea una URL real y alcanzable: ` +
+          `Pages → Settings → Builds & deployments → Deploy hooks.`,
+      },
+      502
+    );
   }
   if (!res.ok) {
     return json({ error: `El deploy hook respondió ${res.status}.` }, 502);
