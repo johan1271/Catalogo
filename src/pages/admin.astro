@@ -1,6 +1,7 @@
 ---
-// Internal uploader. The UI is in Spanish because the shop owner is the one using it.
-// Protect this route (and /api/*) with Cloudflare Access — see README step 6.
+// Admin panel. The UI is in Spanish because the shop owner is the one using it.
+// No secrets live here: what authorises writes is firestore.rules / storage.rules
+// checking the signed-in email. See README step 6.
 import '../styles/global.css';
 import { SITE_NAME } from '../config.js';
 ---
@@ -11,61 +12,147 @@ import { SITE_NAME } from '../config.js';
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>Subir fotos · {SITE_NAME}</title>
+    <title>Administrar catálogo · {SITE_NAME}</title>
   </head>
   <body class="tool">
     <header class="tool__head">
-      <h1>Subir fotos</h1>
-      <p class="label">{SITE_NAME}</p>
+      <div>
+        <h1>Administrar catálogo</h1>
+        <p class="label" id="who">{SITE_NAME}</p>
+      </div>
+      <button class="btn btn--ghost" type="button" id="signout" hidden>Salir</button>
     </header>
 
     <main>
-      <!-- Paso 0: clave -->
-      <form id="gate">
+      <!-- Login -->
+      <form id="login">
         <label class="field">
-          <span class="label">Clave</span>
-          <input type="password" id="token" autocomplete="current-password" required />
+          <span class="label">Correo</span>
+          <input class="input" type="email" id="email" autocomplete="username" required />
+        </label>
+        <label class="field">
+          <span class="label">Contraseña</span>
+          <input class="input" type="password" id="password" autocomplete="current-password" required />
         </label>
         <button class="btn" type="submit">Entrar</button>
-        <p class="msg msg--bad" id="gate-error" hidden></p>
+        <p class="msg msg--bad" id="login-error" hidden></p>
       </form>
 
-      <!-- Paso 1..3 -->
-      <div id="app" hidden>
-        <section class="step">
-          <h2><span class="step__n">1</span> Elige la prenda</h2>
-          <input class="input" type="search" id="filter" placeholder="Buscar por nombre o marca…" />
-          <select class="input" id="product" size="8" aria-label="Prenda"></select>
-          <p class="msg" id="product-status">Cargando prendas de la hoja…</p>
-        </section>
+      <!-- Listado -->
+      <section id="list-view" hidden>
+        <div class="bar">
+          <button class="btn" type="button" id="new">+ Nueva prenda</button>
+          <button class="btn btn--ghost" type="button" id="publish">Publicar en la web</button>
+        </div>
+        <p class="msg" id="list-status">Cargando…</p>
+        <table class="grid-table" id="table" hidden>
+          <thead>
+            <tr>
+              <th>SKU</th><th>Prenda</th><th>Precio</th><th>Stock</th><th>Fotos</th><th>Estado</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="log" id="log" hidden></div>
+      </section>
 
-        <section class="step">
-          <h2><span class="step__n">2</span> Agrega las fotos</h2>
+      <!-- Formulario -->
+      <section id="form-view" hidden>
+        <h2 id="form-title">Nueva prenda</h2>
+
+        <div class="two">
+          <label class="field">
+            <span class="label">SKU *</span>
+            <input class="input" id="f-sku" placeholder="CAM-001" />
+            <small class="hint">Mayúsculas, números y guiones. No se puede cambiar después.</small>
+          </label>
+          <label class="field">
+            <span class="label">Categoría *</span>
+            <input class="input" id="f-category" list="categories" placeholder="jeans" />
+            <datalist id="categories">
+              <option value="jeans"></option><option value="pantalones"></option>
+              <option value="shorts"></option><option value="faldas"></option>
+              <option value="camisas"></option><option value="blusas"></option>
+              <option value="camisetas"></option><option value="chaquetas"></option>
+              <option value="vestidos"></option><option value="sandalias"></option>
+              <option value="tenis"></option><option value="zapatos"></option>
+              <option value="botas"></option>
+            </datalist>
+            <small class="hint">Define qué tabla de tallas se muestra.</small>
+          </label>
+        </div>
+
+        <label class="field">
+          <span class="label">Nombre *</span>
+          <input class="input" id="f-name" placeholder="Jean Levi's 501 azul medio" />
+        </label>
+
+        <label class="field">
+          <span class="label">Descripción</span>
+          <textarea class="input" id="f-description" rows="3"></textarea>
+        </label>
+
+        <div class="two">
+          <label class="field">
+            <span class="label">Precio *</span>
+            <input class="input" id="f-price" type="number" min="0" step="1000" placeholder="135000" />
+          </label>
+          <label class="field">
+            <span class="label">Precio antes</span>
+            <input class="input" id="f-priceBefore" type="number" min="0" step="1000" />
+            <small class="hint">Si es mayor que el precio, sale el sello de descuento.</small>
+          </label>
+        </div>
+
+        <div class="two">
+          <label class="field">
+            <span class="label">Marca</span>
+            <input class="input" id="f-brand" placeholder="Levi's" />
+          </label>
+          <label class="field">
+            <span class="label">Stock *</span>
+            <input class="input" id="f-stock" type="number" min="0" step="1" value="1" />
+            <small class="hint">En 0 la prenda sale como Agotado.</small>
+          </label>
+        </div>
+
+        <label class="field">
+          <span class="label">Tallas</span>
+          <input class="input" id="f-sizes" placeholder="28, 30, 32" />
+          <small class="hint">Separadas por coma. Vacío = talla única.</small>
+        </label>
+
+        <label class="field">
+          <span class="label">URL de guía de tallas</span>
+          <input class="input" id="f-sizeGuideUrl" type="url" placeholder="opcional" />
+          <small class="hint">Si la dejas vacía se usa la tabla interna de la categoría.</small>
+        </label>
+
+        <label class="check">
+          <input type="checkbox" id="f-active" checked />
+          <span>Publicada (visible en el catálogo)</span>
+        </label>
+
+        <div class="field">
+          <span class="label">Fotos *</span>
           <p class="hint">
-            La primera es la portada del catálogo. Puedes reordenarlas con las flechas.
-            No hace falta renombrarlas ni recortarlas.
+            La primera es la portada. Se redimensionan en tu navegador antes de subir,
+            así que puedes usarlas tal como salen del celular.
           </p>
           <label class="drop" id="drop">
             <input type="file" id="files" accept="image/*" multiple hidden />
             <span>Arrastra las fotos aquí, o haz clic para elegirlas</span>
           </label>
           <ol class="shots" id="shots"></ol>
-        </section>
+        </div>
 
-        <section class="step">
-          <h2><span class="step__n">3</span> Sube y publica</h2>
-          <button class="btn btn--go" type="button" id="upload" disabled>Subir fotos</button>
-          <div class="log" id="log" hidden></div>
-          <div id="after" hidden>
-            <p class="msg msg--good" id="count-note"></p>
-            <button class="btn" type="button" id="publish">Publicar cambios en la web</button>
-            <p class="hint">
-              Publica solo cuando ya hayas escrito <code>num_fotos</code> y
-              <code>activo</code> en la hoja. Tarda 1 o 2 minutos.
-            </p>
-          </div>
-        </section>
-      </div>
+        <div class="bar">
+          <button class="btn btn--go" type="button" id="save">Guardar</button>
+          <button class="btn btn--ghost" type="button" id="cancel">Cancelar</button>
+        </div>
+        <p class="msg msg--bad" id="form-error" hidden></p>
+        <div class="log" id="form-log" hidden></div>
+      </section>
     </main>
 
     <style>
@@ -73,335 +160,413 @@ import { SITE_NAME } from '../config.js';
         background: var(--paper);
         color: var(--ink);
         font-family: var(--font-body);
-        max-width: 720px;
+        max-width: 860px;
         margin-inline: auto;
-        padding: 1.5rem 1rem 5rem;
+        padding: 1.5rem 1rem 6rem;
       }
-
       .tool__head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
         border-bottom: 2px solid var(--ink);
         padding-bottom: 0.8rem;
         margin-bottom: 1.5rem;
       }
-
       .tool__head h1 {
         font-family: var(--font-display);
         font-weight: 800;
-        font-size: 1.6rem;
+        font-size: 1.5rem;
         letter-spacing: -0.02em;
         margin: 0;
       }
-
-      .tool__head .label {
-        color: var(--indigo);
-        margin: 0.2rem 0 0;
-      }
-
-      .step {
-        border-top: 1px dashed var(--ink);
-        padding-top: 1.1rem;
-        margin-top: 1.6rem;
-      }
-
-      .step:first-child {
-        border-top: 0;
-        margin-top: 0;
-        padding-top: 0;
-      }
-
-      .step h2 {
+      .tool__head .label { color: var(--indigo); margin: 0.2rem 0 0; }
+      h2 {
         font-family: var(--font-display);
-        font-size: 1.1rem;
-        display: flex;
-        align-items: center;
-        gap: 0.55rem;
-        margin: 0 0 0.7rem;
+        font-size: 1.2rem;
+        margin: 0 0 1rem;
       }
-
-      .step__n {
-        display: grid;
-        place-items: center;
-        width: 1.6rem;
-        height: 1.6rem;
-        border-radius: 50%;
-        background: var(--ink);
-        color: var(--paper);
-        font-family: var(--font-label);
-        font-size: 0.8rem;
-      }
-
-      .hint {
-        font-size: 0.88rem;
-        color: #4a4a55;
-        margin: 0 0 0.8rem;
-      }
-
-      .field {
-        display: block;
-        margin-bottom: 0.7rem;
-      }
-
-      .input,
-      .field input {
+      .field { display: block; margin-bottom: 0.9rem; }
+      .two { display: grid; gap: 0 1rem; grid-template-columns: 1fr; }
+      @media (min-width: 620px) { .two { grid-template-columns: 1fr 1fr; } }
+      .input {
         width: 100%;
         font: inherit;
-        padding: 0.6rem 0.7rem;
+        padding: 0.55rem 0.7rem;
         border: 1px solid var(--ink);
         border-radius: var(--radius);
         background: var(--white);
-        margin-bottom: 0.6rem;
+        margin-top: 0.25rem;
       }
-
-      select.input {
-        font-family: var(--font-label);
-        font-size: 0.85rem;
+      textarea.input { resize: vertical; }
+      .hint {
+        display: block;
+        font-size: 0.78rem;
+        color: #4a4a55;
+        margin-top: 0.25rem;
       }
-
+      .check {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 0.4rem 0 1.2rem;
+        font-size: 0.9rem;
+      }
       .btn {
         font-family: var(--font-display);
         font-weight: 700;
         border: 0;
         background: var(--ink);
         color: var(--paper);
-        padding: 0.8rem 1.2rem;
+        padding: 0.7rem 1.1rem;
         cursor: pointer;
         transition: background 0.18s;
       }
-
-      .btn:hover:not(:disabled) {
-        background: var(--fuchsia);
-      }
-
-      .btn:disabled {
-        background: var(--paper-deep);
-        color: #79766c;
-        cursor: not-allowed;
-      }
-
-      .btn--go {
+      .btn:hover:not(:disabled) { background: var(--fuchsia); }
+      .btn:disabled { background: var(--paper-deep); color: #79766c; cursor: not-allowed; }
+      .btn--ghost { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+      .btn--ghost:hover:not(:disabled) { background: var(--wash); color: var(--ink); }
+      .btn--go { font-size: 1.02rem; }
+      .bar { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1rem; }
+      .grid-table {
         width: 100%;
-        font-size: 1.05rem;
+        border-collapse: collapse;
+        font-size: 0.85rem;
       }
-
+      .grid-table th {
+        text-align: left;
+        font-family: var(--font-label);
+        font-size: 0.68rem;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: var(--indigo);
+        border-bottom: 1px solid var(--ink);
+        padding: 0.45rem 0.5rem;
+      }
+      .grid-table td {
+        border-bottom: 1px solid var(--paper-deep);
+        padding: 0.5rem;
+        vertical-align: middle;
+      }
+      .grid-table tr.is-hidden td { opacity: 0.55; }
+      .pill {
+        font-family: var(--font-label);
+        font-size: 0.65rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 0.1rem 0.4rem;
+        border: 1px solid currentColor;
+      }
+      .pill--on { color: var(--indigo); }
+      .pill--off { color: #79766c; }
+      .pill--out { color: var(--fuchsia); }
       .drop {
         display: grid;
         place-items: center;
         text-align: center;
-        min-height: 7rem;
+        min-height: 6rem;
         padding: 1rem;
         border: 2px dashed var(--indigo-soft);
         background: var(--white);
         color: var(--indigo);
         cursor: pointer;
-        font-size: 0.9rem;
+        font-size: 0.88rem;
       }
-
-      .drop.is-over {
-        border-color: var(--fuchsia);
-        background: var(--wash);
-      }
-
-      .shots {
-        list-style: none;
-        margin: 0.8rem 0 0;
-        padding: 0;
-        display: grid;
-        gap: 0.5rem;
-      }
-
+      .drop.is-over { border-color: var(--fuchsia); background: var(--wash); }
+      .shots { list-style: none; margin: 0.7rem 0 0; padding: 0; display: grid; gap: 0.45rem; }
       .shot {
         display: flex;
         align-items: center;
-        gap: 0.7rem;
+        gap: 0.6rem;
         border: 1px solid var(--paper-deep);
         background: var(--white);
-        padding: 0.45rem;
+        padding: 0.4rem;
       }
-
-      .shot img {
-        width: 54px;
-        height: 72px;
-        object-fit: cover;
-        flex: 0 0 auto;
-      }
-
+      .shot img { width: 48px; height: 64px; object-fit: cover; flex: 0 0 auto; }
       .shot__n {
         font-family: var(--font-label);
-        font-size: 0.75rem;
+        font-size: 0.7rem;
         background: var(--ink);
         color: var(--paper);
-        padding: 0.1rem 0.45rem;
+        padding: 0.1rem 0.4rem;
         flex: 0 0 auto;
       }
-
-      .shot__name {
-        flex: 1;
-        font-size: 0.82rem;
-        overflow-wrap: anywhere;
-      }
-
+      .shot__name { flex: 1; font-size: 0.8rem; overflow-wrap: anywhere; }
       .shot__cover {
         font-family: var(--font-label);
-        font-size: 0.65rem;
+        font-size: 0.62rem;
         letter-spacing: 0.06em;
         text-transform: uppercase;
         color: var(--fuchsia);
       }
-
       .mini {
         border: 1px solid var(--ink);
         background: transparent;
-        width: 1.8rem;
-        height: 1.8rem;
+        width: 1.7rem;
+        height: 1.7rem;
         cursor: pointer;
         flex: 0 0 auto;
         line-height: 1;
       }
-
-      .mini:disabled {
-        opacity: 0.3;
-        cursor: not-allowed;
-      }
-
+      .mini:disabled { opacity: 0.3; cursor: not-allowed; }
       .log {
         font-family: var(--font-label);
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         background: var(--white);
         border: 1px solid var(--paper-deep);
-        padding: 0.7rem;
+        padding: 0.6rem;
         margin-top: 0.8rem;
         display: grid;
-        gap: 0.3rem;
-        max-height: 15rem;
+        gap: 0.25rem;
+        max-height: 14rem;
         overflow-y: auto;
       }
-
-      .msg {
-        font-size: 0.85rem;
-        margin: 0.6rem 0 0;
-      }
-
-      .msg--bad {
-        color: var(--fuchsia);
-        font-weight: 600;
-      }
-
-      .msg--good {
-        color: var(--indigo);
-        font-weight: 600;
-      }
-
-      code {
-        font-family: var(--font-label);
-        font-size: 0.85em;
-        background: var(--wash);
-        padding: 0.05rem 0.3rem;
-      }
+      .msg { font-size: 0.85rem; margin: 0.6rem 0 0; }
+      .msg--bad { color: var(--fuchsia); font-weight: 600; }
+      .msg--good { color: var(--indigo); font-weight: 600; }
     </style>
 
     <script>
-      import Papa from 'papaparse';
-      import { SHEET_CSV_URL } from '../config.js';
+      import { firebaseApp } from '../lib/firebase.js';
+      import {
+        getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged,
+      } from 'firebase/auth';
+      import {
+        getFirestore, collection, doc, getDocs, getDoc, setDoc, deleteDoc,
+      } from 'firebase/firestore';
+      import {
+        getStorage, ref, uploadBytes, getDownloadURL, listAll, deleteObject,
+      } from 'firebase/storage';
 
-      const TOKEN_KEY = 'uploadToken';
-      const MAX_PHOTOS = 12;
+      const COLLECTION = 'products';
+      const SKU_RE = /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
+      const SIZES = [
+        { suffix: 'large', maxWidth: 1400, quality: 0.82 },
+        { suffix: 'small', maxWidth: 600, quality: 0.8 },
+      ];
+
+      const app = firebaseApp();
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+      const storage = getStorage(app);
 
       const el = (id) => document.getElementById(id);
-      const gate = el('gate');
-      const app = el('app');
-      const productSelect = el('product');
-      const shotList = el('shots');
-      const logBox = el('log');
-      const uploadButton = el('upload');
+      const show = (id, on) => { el(id).hidden = !on; };
 
-      let token = sessionStorage.getItem(TOKEN_KEY) ?? '';
       let products = [];
-      let shots = []; // { file, url }
+      let editingSku = null;   // null = creating
+      let shots = [];          // { kind:'existing'|'new', id, small, large, file, previewUrl }
+      let busy = false;
 
-      // ── Clave ──────────────────────────────────────────────
-      function openApp() {
-        gate.hidden = true;
-        app.hidden = false;
-        loadProducts();
-      }
-
-      gate.addEventListener('submit', (e) => {
+      // ── Sesión ─────────────────────────────────────────────
+      el('login').addEventListener('submit', async (e) => {
         e.preventDefault();
-        token = el('token').value;
-        sessionStorage.setItem(TOKEN_KEY, token);
-        el('gate-error').hidden = true;
-        openApp();
+        show('login-error', false);
+        try {
+          await signInWithEmailAndPassword(auth, el('email').value.trim(), el('password').value);
+        } catch (err) {
+          el('login-error').textContent = err.code === 'auth/invalid-credential'
+            ? 'Correo o contraseña incorrectos.'
+            : `No se pudo entrar: ${err.code ?? err.message}`;
+          show('login-error', true);
+        }
       });
 
-      // ── Prendas, leídas de la hoja publicada ───────────────
+      el('signout').addEventListener('click', () => signOut(auth));
+
+      onAuthStateChanged(auth, (user) => {
+        show('login', !user);
+        show('signout', !!user);
+        show('list-view', !!user);
+        show('form-view', false);
+        el('who').textContent = user ? user.email : '';
+        if (user) loadProducts();
+      });
+
+      // ── Listado ────────────────────────────────────────────
       async function loadProducts() {
-        const status = el('product-status');
+        const status = el('list-status');
+        status.className = 'msg';
+        status.textContent = 'Cargando…';
+        show('table', false);
         try {
-          const res = await fetch(SHEET_CSV_URL);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const parsed = Papa.parse(await res.text(), { header: true, skipEmptyLines: true });
-          products = parsed.data
-            .map((row) => ({
-              id: String(row.id ?? '').trim(),
-              name: String(row.nombre ?? '').trim(),
-              brand: String(row.marca ?? '').trim(),
-            }))
-            .filter((p) => p.id && p.name);
-          if (!products.length) throw new Error('la hoja no tiene filas con id y nombre');
-          renderProducts('');
-          status.textContent = `${products.length} prendas en la hoja.`;
+          const snapshot = await getDocs(collection(db, COLLECTION));
+          products = snapshot.docs
+            .map((d) => ({ sku: d.id, ...d.data() }))
+            .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+          renderRows();
+          status.textContent = products.length
+            ? `${products.length} prenda${products.length === 1 ? '' : 's'}.`
+            : 'Todavía no hay prendas. Crea la primera.';
+          show('table', products.length > 0);
         } catch (err) {
-          status.textContent = `No se pudo leer la hoja: ${err.message}`;
           status.className = 'msg msg--bad';
+          status.textContent = `No se pudo leer Firestore: ${err.code ?? err.message}`;
         }
       }
 
-      function renderProducts(query) {
-        const q = query.trim().toLowerCase();
-        const shown = q
-          ? products.filter((p) => `${p.name} ${p.brand} ${p.id}`.toLowerCase().includes(q))
-          : products;
-        productSelect.innerHTML = '';
-        for (const p of shown) {
-          const option = document.createElement('option');
-          option.value = p.id;
-          option.textContent = p.brand ? `${p.name} — ${p.brand}` : p.name;
-          productSelect.append(option);
+      function renderRows() {
+        const rows = el('rows');
+        rows.innerHTML = '';
+        for (const p of products) {
+          const tr = document.createElement('tr');
+          if (!p.active) tr.className = 'is-hidden';
+
+          const state = document.createElement('span');
+          if (!p.active) {
+            state.className = 'pill pill--off';
+            state.textContent = 'Oculta';
+          } else if (!Number(p.stock)) {
+            state.className = 'pill pill--out';
+            state.textContent = 'Agotada';
+          } else {
+            state.className = 'pill pill--on';
+            state.textContent = 'Publicada';
+          }
+
+          const actions = document.createElement('td');
+          actions.append(
+            miniButton('Editar', () => openForm(p.sku)),
+            miniButton('Borrar', () => removeProduct(p.sku))
+          );
+
+          for (const value of [
+            p.sku,
+            p.name ?? '',
+            Number(p.price ?? 0).toLocaleString('es-CO'),
+            String(p.stock ?? 0),
+            String((p.images ?? []).length),
+          ]) {
+            const td = document.createElement('td');
+            td.textContent = value;
+            tr.append(td);
+          }
+          const stateCell = document.createElement('td');
+          stateCell.append(state);
+          tr.append(stateCell, actions);
+          rows.append(tr);
         }
-        refreshUploadButton();
       }
 
-      el('filter').addEventListener('input', (e) => renderProducts(e.target.value));
-      productSelect.addEventListener('change', refreshUploadButton);
+      function miniButton(text, onClick) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn--ghost';
+        b.style.cssText = 'padding:0.25rem 0.5rem;font-size:0.75rem;margin-right:0.3rem';
+        b.textContent = text;
+        b.addEventListener('click', onClick);
+        return b;
+      }
 
-      // ── Fotos elegidas ─────────────────────────────────────
+      // ── Formulario ─────────────────────────────────────────
+      const FIELDS = ['sku', 'category', 'name', 'description', 'price', 'priceBefore', 'brand', 'stock', 'sizes', 'sizeGuideUrl'];
+
+      function openForm(sku = null) {
+        editingSku = sku;
+        show('list-view', false);
+        show('form-view', true);
+        show('form-error', false);
+        show('form-log', false);
+        el('form-log').innerHTML = '';
+
+        for (const f of FIELDS) el(`f-${f}`).value = '';
+        el('f-stock').value = '1';
+        el('f-active').checked = true;
+        el('f-sku').disabled = false;
+        shots = [];
+
+        if (sku) {
+          const p = products.find((x) => x.sku === sku);
+          el('form-title').textContent = `Editar ${sku}`;
+          el('f-sku').value = sku;
+          el('f-sku').disabled = true; // the SKU is the document id
+          el('f-category').value = p.category ?? '';
+          el('f-name').value = p.name ?? '';
+          el('f-description').value = p.description ?? '';
+          el('f-price').value = p.price ?? '';
+          el('f-priceBefore').value = p.priceBefore || '';
+          el('f-brand').value = p.brand ?? '';
+          el('f-stock').value = p.stock ?? 0;
+          el('f-sizes').value = (p.sizes ?? []).join(', ');
+          el('f-sizeGuideUrl').value = p.sizeGuideUrl ?? '';
+          el('f-active').checked = p.active === true;
+          shots = (p.images ?? []).map((img) => ({
+            kind: 'existing',
+            id: img.id,
+            small: img.small,
+            large: img.large,
+          }));
+        } else {
+          el('form-title').textContent = 'Nueva prenda';
+        }
+        renderShots();
+      }
+
+      el('new').addEventListener('click', () => openForm(null));
+      el('cancel').addEventListener('click', () => {
+        for (const s of shots) if (s.previewUrl) URL.revokeObjectURL(s.previewUrl);
+        shots = [];
+        show('form-view', false);
+        show('list-view', true);
+      });
+
+      // ── Fotos ──────────────────────────────────────────────
       const drop = el('drop');
-      const fileInput = el('files');
-
-      drop.addEventListener('click', () => fileInput.click());
-      fileInput.addEventListener('change', () => addFiles(fileInput.files));
-
+      drop.addEventListener('click', () => el('files').click());
+      el('files').addEventListener('change', (e) => addFiles(e.target.files));
       for (const type of ['dragenter', 'dragover']) {
-        drop.addEventListener(type, (e) => {
-          e.preventDefault();
-          drop.classList.add('is-over');
-        });
+        drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add('is-over'); });
       }
       for (const type of ['dragleave', 'drop']) {
         drop.addEventListener(type, () => drop.classList.remove('is-over'));
       }
-      drop.addEventListener('drop', (e) => {
-        e.preventDefault();
-        addFiles(e.dataTransfer.files);
-      });
+      drop.addEventListener('drop', (e) => { e.preventDefault(); addFiles(e.dataTransfer.files); });
 
       function addFiles(fileList) {
         for (const file of fileList) {
           if (!file.type.startsWith('image/')) continue;
-          if (shots.length >= MAX_PHOTOS) break;
-          shots.push({ file, url: URL.createObjectURL(file) });
+          shots.push({ kind: 'new', file, previewUrl: URL.createObjectURL(file) });
         }
         renderShots();
+      }
+
+      function renderShots() {
+        const list = el('shots');
+        list.innerHTML = '';
+        shots.forEach((shot, i) => {
+          const li = document.createElement('li');
+          li.className = 'shot';
+
+          const n = document.createElement('span');
+          n.className = 'shot__n';
+          n.textContent = String(i + 1);
+
+          const img = document.createElement('img');
+          img.src = shot.kind === 'new' ? shot.previewUrl : shot.small;
+          img.alt = '';
+
+          const name = document.createElement('span');
+          name.className = 'shot__name';
+          name.textContent = shot.kind === 'new' ? shot.file.name : 'ya subida';
+          if (i === 0) {
+            const tag = document.createElement('span');
+            tag.className = 'shot__cover';
+            tag.textContent = ' portada';
+            name.append(tag);
+          }
+
+          li.append(
+            n, img, name,
+            mini('↑', () => move(i, i - 1), i === 0),
+            mini('↓', () => move(i, i + 1), i === shots.length - 1),
+            mini('✕', () => {
+              if (shots[i].previewUrl) URL.revokeObjectURL(shots[i].previewUrl);
+              shots.splice(i, 1);
+              renderShots();
+            })
+          );
+          list.append(li);
+        });
       }
 
       function move(from, to) {
@@ -410,45 +575,7 @@ import { SITE_NAME } from '../config.js';
         renderShots();
       }
 
-      function renderShots() {
-        shotList.innerHTML = '';
-        shots.forEach((shot, i) => {
-          const li = document.createElement('li');
-          li.className = 'shot';
-
-          const number = document.createElement('span');
-          number.className = 'shot__n';
-          number.textContent = `${i + 1}.jpg`;
-
-          const img = document.createElement('img');
-          img.src = shot.url;
-          img.alt = '';
-
-          const name = document.createElement('span');
-          name.className = 'shot__name';
-          name.textContent = shot.file.name;
-          if (i === 0) {
-            const tag = document.createElement('span');
-            tag.className = 'shot__cover';
-            tag.textContent = ' portada';
-            name.append(tag);
-          }
-
-          const up = button('↑', () => move(i, i - 1), i === 0);
-          const down = button('↓', () => move(i, i + 1), i === shots.length - 1);
-          const remove = button('✕', () => {
-            URL.revokeObjectURL(shot.url);
-            shots.splice(i, 1);
-            renderShots();
-          });
-
-          li.append(number, img, name, up, down, remove);
-          shotList.append(li);
-        });
-        refreshUploadButton();
-      }
-
-      function button(text, onClick, disabled = false) {
+      function mini(text, onClick, disabled = false) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'mini';
@@ -458,137 +585,198 @@ import { SITE_NAME } from '../config.js';
         return b;
       }
 
-      function refreshUploadButton() {
-        uploadButton.disabled = !(productSelect.value && shots.length);
-        uploadButton.textContent = shots.length
-          ? `Subir ${shots.length} ${shots.length === 1 ? 'foto' : 'fotos'}`
-          : 'Subir fotos';
+      /**
+       * Storage serves files as uploaded — it does not transform anything. So the
+       * browser does the work: downscale and re-encode to JPEG before uploading.
+       * imageOrientation 'from-image' matters: phone photos carry EXIF rotation and
+       * would otherwise be saved sideways.
+       */
+      async function resizeToJpeg(file, maxWidth, quality) {
+        const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        const scale = Math.min(1, maxWidth / bitmap.width);
+        const width = Math.max(1, Math.round(bitmap.width * scale));
+        const height = Math.max(1, Math.round(bitmap.height * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height);
+        bitmap.close?.();
+
+        const blob = await new Promise((resolve) =>
+          canvas.toBlob(resolve, 'image/jpeg', quality)
+        );
+        if (!blob) throw new Error('el navegador no pudo procesar la imagen');
+        return blob;
       }
 
-      // ── Subida ─────────────────────────────────────────────
-      function log(text, kind = '') {
-        logBox.hidden = false;
+      // ── Guardar ────────────────────────────────────────────
+      function formLog(text, kind = '') {
+        show('form-log', true);
         const line = document.createElement('div');
         if (kind) line.className = `msg--${kind}`;
         line.textContent = text;
-        logBox.append(line);
-        logBox.scrollTop = logBox.scrollHeight;
+        el('form-log').append(line);
+        el('form-log').scrollTop = el('form-log').scrollHeight;
         return line;
       }
 
-      async function sign(id, index) {
-        const res = await fetch('/api/sign', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-upload-token': token },
-          body: JSON.stringify({ id, index }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-        return data;
+      function failForm(message) {
+        el('form-error').textContent = message;
+        show('form-error', true);
+        return null;
       }
 
-      /** XHR rather than fetch, because fetch cannot report upload progress. */
-      function putFile(signed, file, onProgress) {
-        return new Promise((resolve, reject) => {
-          const form = new FormData();
-          form.append('file', file);
-          form.append('api_key', signed.apiKey);
-          for (const [k, v] of Object.entries(signed.params)) form.append(k, v);
-          form.append('signature', signed.signature);
+      function readForm() {
+        const sku = el('f-sku').value.trim().toUpperCase();
+        const name = el('f-name').value.trim();
+        const category = el('f-category').value.trim().toLowerCase();
+        const price = Number(el('f-price').value);
 
-          const xhr = new XMLHttpRequest();
-          xhr.open('POST', signed.uploadUrl);
-          xhr.upload.addEventListener('progress', (e) => {
-            if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
-          });
-          xhr.addEventListener('load', () => {
-            let body = {};
-            try {
-              body = JSON.parse(xhr.responseText);
-            } catch {}
-            if (xhr.status >= 200 && xhr.status < 300) resolve(body);
-            else reject(new Error(body?.error?.message ?? `Cloudinary respondió ${xhr.status}`));
-          });
-          xhr.addEventListener('error', () => reject(new Error('Fallo de red al subir')));
-          xhr.send(form);
-        });
+        if (!SKU_RE.test(sku)) return failForm('El SKU solo admite mayúsculas, números y guiones. Ej: CAM-001');
+        if (!name) return failForm('Falta el nombre.');
+        if (!category) return failForm('Falta la categoría.');
+        if (!Number.isFinite(price) || price <= 0) return failForm('El precio debe ser un número mayor que 0.');
+        if (!shots.length) return failForm('Agrega al menos una foto: el catálogo no publica prendas sin fotos.');
+
+        return {
+          sku,
+          data: {
+            name,
+            category,
+            description: el('f-description').value.trim(),
+            price: Math.round(price),
+            priceBefore: Math.max(0, Math.round(Number(el('f-priceBefore').value) || 0)),
+            brand: el('f-brand').value.trim(),
+            stock: Math.max(0, Math.round(Number(el('f-stock').value) || 0)),
+            sizes: el('f-sizes').value.split(',').map((s) => s.trim()).filter(Boolean),
+            sizeGuideUrl: el('f-sizeGuideUrl').value.trim(),
+            active: el('f-active').checked,
+          },
+        };
       }
 
-      uploadButton.addEventListener('click', async () => {
-        const id = productSelect.value;
-        if (!id) return;
+      el('save').addEventListener('click', async () => {
+        if (busy) return;
+        show('form-error', false);
+        const parsed = readForm();
+        if (!parsed) return;
+        const { sku, data } = parsed;
 
-        uploadButton.disabled = true;
-        logBox.hidden = false;
-        logBox.innerHTML = '';
-        el('after').hidden = true;
+        busy = true;
+        el('save').disabled = true;
+        el('form-log').innerHTML = '';
 
-        const delivered = [];
-        let failed = 0;
+        try {
+          if (!editingSku) {
+            const existing = await getDoc(doc(db, COLLECTION, sku));
+            if (existing.exists()) throw new Error(`Ya existe una prenda con el SKU ${sku}.`);
+          }
 
-        for (let i = 0; i < shots.length; i++) {
-          const n = i + 1;
-          const line = log(`${n}.jpg — firmando…`);
-          try {
-            const signed = await sign(id, n);
-            line.textContent = `${n}.jpg — subiendo 0%`;
-            await putFile(signed, shots[i].file, (pct) => {
-              line.textContent = `${n}.jpg — subiendo ${pct}%`;
-            });
-            line.textContent = `✓ ${n}.jpg listo`;
-            line.className = 'msg--good';
-            delivered.push(signed.deliveryUrl);
-          } catch (err) {
-            failed++;
-            line.textContent = `✗ ${n}.jpg — ${err.message}`;
-            line.className = 'msg--bad';
-            if (err.message === 'Clave incorrecta.') {
-              sessionStorage.removeItem(TOKEN_KEY);
-              log('Vuelve a cargar la página e ingresa la clave otra vez.', 'bad');
-              break;
+          // Upload the new photos; keep the ones already in Storage.
+          const images = [];
+          for (let i = 0; i < shots.length; i++) {
+            const shot = shots[i];
+            if (shot.kind === 'existing') {
+              images.push({ id: shot.id, small: shot.small, large: shot.large });
+              continue;
             }
+            const line = formLog(`Foto ${i + 1}: redimensionando…`);
+            const id = crypto.randomUUID();
+            const urls = {};
+            for (const variant of SIZES) {
+              const blob = await resizeToJpeg(shot.file, variant.maxWidth, variant.quality);
+              line.textContent =
+                `Foto ${i + 1}: subiendo ${variant.suffix} (${Math.round(blob.size / 1024)} KB)…`;
+              const path = `products/${sku}/${id}-${variant.suffix}.jpg`;
+              const objectRef = ref(storage, path);
+              await uploadBytes(objectRef, blob, { contentType: 'image/jpeg' });
+              urls[variant.suffix] = await getDownloadURL(objectRef);
+            }
+            images.push({ id, small: urls.small, large: urls.large });
+            line.textContent = `✓ Foto ${i + 1} lista`;
+            line.className = 'msg--good';
           }
-        }
 
-        // Confirm the photos really answer on the URL the catalog will request.
-        if (delivered.length) {
-          log('Verificando que las fotos respondan…');
-          for (const url of delivered) {
-            const ok = await fetch(url, { cache: 'no-store' })
-              .then((r) => r.ok)
-              .catch(() => false);
-            log(`${ok ? '✓' : '✗'} ${url}`, ok ? 'good' : 'bad');
-          }
-        }
+          const now = Date.now();
+          const previous = editingSku ? products.find((p) => p.sku === sku) : null;
+          await setDoc(doc(db, COLLECTION, sku), {
+            ...data,
+            images,
+            createdAt: previous?.createdAt ?? now,
+            updatedAt: now,
+          });
 
-        uploadButton.disabled = false;
+          await deleteOrphanPhotos(sku, images);
 
-        if (!failed && delivered.length) {
-          el('count-note').textContent =
-            `Escribe ${delivered.length} en la columna num_fotos de la fila "${id}", y SI en activo.`;
-          el('after').hidden = false;
+          formLog('✓ Guardada. Recuerda Publicar para que se vea en la web.', 'good');
+          for (const s of shots) if (s.previewUrl) URL.revokeObjectURL(s.previewUrl);
+          shots = [];
+          await loadProducts();
+          show('form-view', false);
+          show('list-view', true);
+        } catch (err) {
+          failForm(`No se pudo guardar: ${err.code ?? err.message}`);
+        } finally {
+          busy = false;
+          el('save').disabled = false;
         }
       });
+
+      /** Removes Storage objects the document no longer references. */
+      async function deleteOrphanPhotos(sku, images) {
+        const keep = new Set(images.flatMap((img) => [`${img.id}-large.jpg`, `${img.id}-small.jpg`]));
+        try {
+          const listing = await listAll(ref(storage, `products/${sku}`));
+          for (const item of listing.items) {
+            if (!keep.has(item.name)) await deleteObject(item);
+          }
+        } catch (err) {
+          // Not fatal: the product saved fine, there is just a leftover file.
+          formLog(`⚠ Quedaron fotos viejas sin borrar (${err.code ?? err.message})`, 'bad');
+        }
+      }
+
+      // ── Borrar ─────────────────────────────────────────────
+      async function removeProduct(sku) {
+        if (!confirm(`¿Borrar ${sku}? Se eliminan también sus fotos. Esto no se puede deshacer.`)) return;
+        try {
+          await deleteDoc(doc(db, COLLECTION, sku));
+          const listing = await listAll(ref(storage, `products/${sku}`));
+          for (const item of listing.items) await deleteObject(item);
+          await loadProducts();
+        } catch (err) {
+          el('list-status').className = 'msg msg--bad';
+          el('list-status').textContent = `No se pudo borrar: ${err.code ?? err.message}`;
+        }
+      }
 
       // ── Publicar ───────────────────────────────────────────
       el('publish').addEventListener('click', async () => {
-        const publishButton = el('publish');
-        publishButton.disabled = true;
+        const button = el('publish');
+        button.disabled = true;
+        const line = (text, kind) => {
+          show('log', true);
+          const div = document.createElement('div');
+          if (kind) div.className = `msg--${kind}`;
+          div.textContent = text;
+          el('log').append(div);
+        };
         try {
+          const idToken = await auth.currentUser.getIdToken();
           const res = await fetch('/api/publish', {
             method: 'POST',
-            headers: { 'x-upload-token': token },
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ idToken }),
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-          log('✓ Publicando. En 1 o 2 minutos está en la web.', 'good');
+          line('✓ Publicando. En 1 o 2 minutos está en la web.', 'good');
         } catch (err) {
-          log(`✗ No se pudo publicar: ${err.message}`, 'bad');
+          line(`✗ No se pudo publicar: ${err.message}`, 'bad');
         }
-        publishButton.disabled = false;
+        button.disabled = false;
       });
-
-      if (token) openApp();
     </script>
   </body>
 </html>

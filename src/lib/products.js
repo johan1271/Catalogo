@@ -1,27 +1,30 @@
-import Papa from 'papaparse';
-import { SHEET_CSV_URL, LOCALE, CURRENCY } from '../config.js';
-import { demoRows } from '../data/demo.js';
+import { collection, getDocsFromServer, getFirestore } from 'firebase/firestore';
+import { firebaseApp } from './firebase.js';
+import { LOCALE, CURRENCY } from '../config.js';
 
-// Column names exactly as they appear in the Google Sheet. They stay in Spanish
-// because the shop owner is the one typing into that sheet — renaming them here
-// would mean renaming the headers in her spreadsheet too.
-const COLUMN = {
-  id: 'id',
-  name: 'nombre',
-  category: 'categoria',
-  brand: 'marca',
-  price: 'precio',
-  oldPrice: 'precio_antes',
-  sizes: 'tallas',
-  photoCount: 'num_fotos',
-  sizeNote: 'nota_talla',
-  description: 'descripcion',
-  active: 'activo',
-};
+export const COLLECTION = 'products';
 
-// Which size guide belongs to each category.
-// Add new categories here when you invent them in the sheet. The keys are the
-// values typed in the `categoria` column, so they stay in Spanish.
+/**
+ * A product document, keyed by SKU (the document id — the SKU is the identifier
+ * for everything internal, so there is no second id to keep in sync):
+ *
+ *   name          string    'Jean Levi's 501 azul medio'
+ *   description   string
+ *   price         number    135000  (no separators, no symbol)
+ *   priceBefore   number    180000 or 0 — shows the discount badge when > price
+ *   category      string    'jeans'  (lowercase, drives the size guide)
+ *   brand         string    optional
+ *   sizes         string[]  ['28', '30', '32']
+ *   stock         number    0 means sold out
+ *   images        object[]  [{ small, large }] — Storage download URLs, in order
+ *   sizeGuideUrl  string    optional, overrides the built-in table
+ *   active        boolean   false hides it from the catalog
+ *   createdAt     number    Date.now() at creation, used for ordering
+ *   updatedAt     number
+ */
+
+// Which built-in size guide belongs to each category. Categories are the values
+// typed in the panel, so they stay in Spanish.
 const GUIDE_BY_CATEGORY = {
   sandalias: 'footwear',
   tenis: 'footwear',
@@ -38,24 +41,11 @@ const GUIDE_BY_CATEGORY = {
   vestidos: 'top',
 };
 
-// Accepted spellings for "yes" in the `activo` column.
-const AFFIRMATIVE = new Set(['si', 'sí', 'yes', 'true', 'x', '1', 'verdadero', 'activo']);
-
 const clean = (v) => String(v ?? '').trim();
-
-const slug = (v) =>
-  clean(v)
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '');
-
-/** Turns "120.000", "$120000", "120,000" → 120000 */
-function toNumber(v) {
-  const digits = clean(v).replace(/[^\d]/g, '');
-  return digits ? parseInt(digits, 10) : 0;
-}
+const toNumber = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+};
 
 export function formatPrice(n) {
   return new Intl.NumberFormat(LOCALE, {
@@ -65,90 +55,101 @@ export function formatPrice(n) {
   }).format(n);
 }
 
-/** Accepts keys with accents, capitals or spaces: "Nota talla" → "nota_talla" */
-function normalizeKeys(row) {
-  const out = {};
-  for (const [k, v] of Object.entries(row)) {
-    out[slug(k).replace(/-/g, '_')] = v;
-  }
-  return out;
-}
+/** Firestore document → the shape the catalog components expect. */
+function normalize(sku, data) {
+  const category = clean(data.category).toLowerCase();
+  const price = toNumber(data.price);
+  const priceBefore = toNumber(data.priceBefore);
+  const onSale = priceBefore > price;
+  const stock = toNumber(data.stock);
 
-function normalizeRow(rawRow) {
-  const row = normalizeKeys(rawRow);
-  const category = clean(row[COLUMN.category]).toLowerCase();
-
-  const sizes = clean(row[COLUMN.sizes])
-    .split(/[,/|]+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  const price = toNumber(row[COLUMN.price]);
-  const oldPrice = toNumber(row[COLUMN.oldPrice]);
-  const onSale = oldPrice > price;
+  const images = Array.isArray(data.images)
+    ? data.images
+        .filter((img) => img && clean(img.large))
+        .map((img) => ({ small: clean(img.small) || clean(img.large), large: clean(img.large) }))
+    : [];
 
   return {
-    id: slug(row[COLUMN.id]),
-    name: clean(row[COLUMN.name]),
+    sku,
+    name: clean(data.name),
+    description: clean(data.description),
     category,
-    brand: clean(row[COLUMN.brand]),
+    brand: clean(data.brand),
     price,
     priceText: formatPrice(price),
-    oldPrice: onSale ? oldPrice : 0,
-    oldPriceText: onSale ? formatPrice(oldPrice) : '',
-    sizes,
-    photoCount: Math.max(1, toNumber(row[COLUMN.photoCount]) || 1),
-    sizeNote: clean(row[COLUMN.sizeNote]),
-    description: clean(row[COLUMN.description]),
+    priceBefore: onSale ? priceBefore : 0,
+    priceBeforeText: onSale ? formatPrice(priceBefore) : '',
+    sizes: Array.isArray(data.sizes) ? data.sizes.map(clean).filter(Boolean) : [],
+    stock,
+    soldOut: stock <= 0,
+    images,
     sizeGuide: GUIDE_BY_CATEGORY[category] ?? 'top',
-    active: AFFIRMATIVE.has(clean(row[COLUMN.active]).toLowerCase()),
+    sizeGuideUrl: clean(data.sizeGuideUrl),
+    active: data.active === true,
+    createdAt: Number(data.createdAt) || 0,
   };
 }
 
-function isValid(product, seen) {
-  if (!product.id || !product.name) return false; // empty rows at the end of the sheet
+function isValid(product) {
+  if (!product.sku || !product.name) return false;
   if (!product.active) return false;
-  if (seen.has(product.id)) {
-    console.warn(`⚠ duplicate id in the sheet, ignoring the second row: ${product.id}`);
+  if (!product.images.length) {
+    console.warn(`⚠ ${product.sku} has no photos yet, leaving it out of the catalog.`);
     return false;
   }
-  seen.add(product.id);
   return true;
 }
 
 let cache = null;
 
-/** Reads the sheet once per build and returns the active products. */
+/**
+ * Reads the collection once per build. The catalog ships as static HTML, so
+ * visitors trigger zero Firestore reads — a new product only appears after a
+ * rebuild, which is what the Publicar button is for.
+ */
 export async function getProducts() {
   if (cache) return cache;
 
-  let rows = demoRows;
+  const db = getFirestore(firebaseApp());
 
-  if (SHEET_CSV_URL) {
-    try {
-      const res = await fetch(SHEET_CSV_URL);
-      console.log(`ℹ Google Sheets: HTTP ${res.status} ${res.statusText}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const csv = await res.text();
-      const parsed = Papa.parse(csv, { header: true, skipEmptyLines: true });
-      if (!parsed.data.length) throw new Error('the sheet came back empty');
-      rows = parsed.data;
-      console.log(`✓ Google Sheets: ${rows.length} rows read`);
-    } catch (err) {
-      // Failing the build beats publishing an empty catalog by accident.
-      throw new Error(
-        `Could not read the Google Sheet (${err.message}).\n` +
-          `Check that SHEET_CSV_URL in src/config.js is correct and that the sheet is published.`
-      );
-    }
-  } else {
-    console.log('ℹ SHEET_CSV_URL is empty: using demo products.');
+  let snapshot;
+  try {
+    // getDocsFromServer, not getDocs: on a connection or config failure the SDK
+    // silently drops to offline mode and getDocs resolves with an EMPTY snapshot,
+    // which is indistinguishable from "the collection has no documents". At build
+    // time we never want cached data, and we do want a hard failure.
+    snapshot = await getDocsFromServer(collection(db, COLLECTION));
+  } catch (err) {
+    // Failing the build beats publishing an empty catalog by accident.
+    throw new Error(
+      `Could not read Firestore (${err.message}).\n` +
+        `Check FIREBASE_CONFIG in src/config.js, that Firestore exists, and that\n` +
+        `firestore.rules allows public reads on the "${COLLECTION}" collection.`
+    );
   }
 
-  const seen = new Set();
-  cache = rows.map(normalizeRow).filter((product) => isValid(product, seen));
+  if (snapshot.metadata.fromCache) {
+    throw new Error('Firestore answered from cache, so the data may be stale. Aborting the build.');
+  }
 
-  if (!cache.length) throw new Error('No product has activo = SI.');
+  const all = snapshot.docs.map((doc) => normalize(doc.id, doc.data()));
+  // Sorted here rather than with orderBy: it avoids requiring a composite index
+  // and works even on documents written before createdAt existed.
+  cache = all.filter(isValid).sort((a, b) => b.createdAt - a.createdAt);
+
+  console.log(`✓ Firestore: ${all.length} documents, ${cache.length} published`);
+
+  // An empty result is NOT a build failure. Firestore answered, so the wiring is
+  // fine — there is simply nothing to publish yet, and the site has to build
+  // anyway or you could never reach /admin to create the first product.
+  // A genuine connection or rules problem throws above instead.
+  if (!cache.length) {
+    console.warn(
+      all.length
+        ? `⚠ ${all.length} document(s) found but none publishable: each needs active = true and at least one photo.`
+        : '⚠ The products collection is empty. Create the first one at /admin.'
+    );
+  }
   return cache;
 }
 

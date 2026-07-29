@@ -1,0 +1,29 @@
+rules_version = '2';
+
+// Deploy: Firebase console → Firestore Database → Rules → paste → Publish.
+//
+// The catalog is public, so reads are open: the build reads this collection with
+// the plain client SDK and needs no service account or secret.
+//
+// Writes are locked to specific emails. Checking only `request.auth != null`
+// would NOT be enough: the web API key is public, so anyone could call
+// createUserWithEmailAndPassword, sign themselves in, and then write.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email in ['johan1271@hotmail.com'];
+    }
+
+    match /products/{sku} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Nothing else in the database is reachable.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

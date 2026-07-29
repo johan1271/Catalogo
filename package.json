@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "astro": "^5.2.0",
-    "papaparse": "^5.4.1"
+    "firebase": "^12.16.0"
   },
   "devDependencies": {
     "wrangler": "^3.90.0"

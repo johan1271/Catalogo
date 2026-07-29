@@ -18,7 +18,21 @@ const { categories, brands, sizes } = getFilterOptions(products);
     </div>
   </section>
 
-  <section class="filters" aria-label="Filtros del catálogo">
+  {
+    products.length === 0 && (
+      <div class="wrap">
+        <div class="empty">
+          <h2>El catálogo está vacío</h2>
+          <p>
+            Entra a <a href="/admin/">/admin</a>, crea la primera prenda con sus fotos
+            y pulsa Publicar.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  <section class="filters" aria-label="Filtros del catálogo" hidden={products.length === 0}>
     <div class="wrap">
       <div class="filters__group" role="group" aria-label="Categoría">
         <span class="label filters__label">Prenda</span>
@@ -66,7 +80,7 @@ const { categories, brands, sizes } = getFilterOptions(products);
 
       <div class="filters__foot">
         <p class="label filters__count" id="count" aria-live="polite">
-          {products.length} prendas
+          {products.length === 1 ? '1 prenda' : `${products.length} prendas`}
         </p>
         <button class="clear" type="button" id="clear" hidden>Quitar filtros</button>
       </div>
@@ -166,6 +180,10 @@ const { categories, brands, sizes } = getFilterOptions(products);
     .querySelector('[data-clear-empty]')
     ?.addEventListener('click', clearAll);
 
-  readFromUrl();
-  apply();
+  // On a brand-new catalog there is nothing to filter, and running apply() would
+  // reveal the "no results" state on top of the "catálogo vacío" notice.
+  if (cards.length > 0) {
+    readFromUrl();
+    apply();
+  }
 </script>

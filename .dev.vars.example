@@ -1,18 +1,16 @@
 # Copy to .dev.vars for local testing with `npm run dev:admin`.
-# .dev.vars is gitignored — never commit real values.
-# In production these go in Cloudflare Pages → Settings → Environment variables
-# (mark the secret ones as "Encrypt").
+# .dev.vars is gitignored — never commit it.
+# In production these go in Cloudflare Pages → Settings → Environment variables.
+#
+# Note there is no Firebase secret here. The panel talks to Firestore and Storage
+# straight from the browser, and what authorises writes is firestore.rules /
+# storage.rules. These three are only needed by /api/publish.
 
-# Password the uploader asks for. Make it long and random.
-UPLOAD_TOKEN=pon-aqui-una-clave-larga
+# Same apiKey as FIREBASE_CONFIG in src/config.js. Used to validate ID tokens.
+FIREBASE_API_KEY=
 
-# Cloudinary → Dashboard. The secret must NEVER reach the browser.
-CLOUDINARY_CLOUD=ypbnodhn
-CLOUDINARY_API_KEY=
-CLOUDINARY_API_SECRET=
-
-# Must match CLOUDINARY_FOLDER in src/config.js.
-CLOUDINARY_FOLDER=productos
+# Comma-separated. Must match the emails in firestore.rules and storage.rules.
+ADMIN_EMAILS=johan1271@hotmail.com
 
 # Cloudflare Pages → Settings → Builds & deployments → Deploy hooks.
 DEPLOY_HOOK_URL=

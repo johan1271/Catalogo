@@ -1,11 +1,11 @@
 ---
-import { photo, photoSrcset } from '../lib/images.js';
-
 const { product, index = 0 } = Astro.props;
-const src = photo(product.id, 1, 600, true);
-const srcset = photoSrcset(product.id, 1, [300, 600, 900], true);
-const discount = product.oldPrice
-  ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100)
+
+// Storage serves the file as uploaded, so the panel produces both sizes at upload
+// time (see resizeToJpeg in admin.astro). No transformation happens here.
+const cover = product.images[0];
+const discount = product.priceBefore
+  ? Math.round(((product.priceBefore - product.price) / product.priceBefore) * 100)
   : 0;
 ---
 
@@ -17,14 +17,15 @@ const discount = product.oldPrice
   data-sizes={product.sizes.join('|')}
   data-price={product.price}
 >
-  <a class="card__link" href={`/product/${product.id}/`}>
+  <a class="card__link" href={`/product/${product.sku}/`}>
     <div class="card__frame">
       <span class="card__eyelet" aria-hidden="true"></span>
-      {discount > 0 && <span class="label card__discount">−{discount}%</span>}
+      {discount > 0 && !product.soldOut && <span class="label card__discount">−{discount}%</span>}
+      {product.soldOut && <span class="label card__soldout">Agotado</span>}
       <img
         class="card__photo"
-        src={src}
-        srcset={srcset}
+        src={cover.small}
+        srcset={`${cover.small} 600w, ${cover.large} 1400w`}
         sizes="(max-width: 640px) 45vw, 260px"
         alt={product.name}
         loading={index < 4 ? 'eager' : 'lazy'}
@@ -42,7 +43,7 @@ const discount = product.oldPrice
       </p>
       <div class="card__prices">
         <span class="card__price">{product.priceText}</span>
-        {product.oldPrice > 0 && <span class="card__old-price">{product.oldPriceText}</span>}
+        {product.priceBefore > 0 && <span class="card__old-price">{product.priceBeforeText}</span>}
       </div>
     </div>
   </a>

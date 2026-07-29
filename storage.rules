@@ -1,0 +1,28 @@
+rules_version = '2';
+
+// Deploy: Firebase console → Storage → Rules → paste → Publish.
+//
+// Same reasoning as firestore.rules: public read (the catalog serves these URLs
+// to anyone), writes restricted to the admin emails — not merely to "signed in".
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email in ['johan1271@hotmail.com'];
+    }
+
+    // products/<SKU>/<uuid>-large.jpg and <uuid>-small.jpg
+    // The panel resizes before uploading, so 3 MB is already generous.
+    match /products/{sku}/{fileName} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.size < 3 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

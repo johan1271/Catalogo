@@ -322,6 +322,16 @@ button {
   z-index: 2;
 }
 
+.card__soldout {
+  position: absolute;
+  top: 10px;
+  right: 0;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0.2rem 0.6rem;
+  z-index: 2;
+}
+
 .card__info {
   border-top: 1px dashed var(--ink);
   padding-top: 0.55rem;
