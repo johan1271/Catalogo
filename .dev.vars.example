@@ -2,15 +2,20 @@
 # .dev.vars is gitignored — never commit it.
 # In production these go in Cloudflare Pages → Settings → Environment variables.
 #
-# Note there is no Firebase secret here. The panel talks to Firestore and Storage
-# straight from the browser, and what authorises writes is firestore.rules /
-# storage.rules. These three are only needed by /api/publish.
+# THIS FILE IS COMMITTED. Never put real values here — only placeholders.
+# A deploy hook URL pasted here becomes public and lets anyone trigger builds.
+#
+# Note there is no Firebase secret involved. The panel talks to Firestore and
+# Storage straight from the browser, and what authorises writes is
+# firestore.rules / storage.rules. These three are only needed by /api/publish.
 
 # Same apiKey as FIREBASE_CONFIG in src/config.js. Used to validate ID tokens.
-FIREBASE_API_KEY=AIzaSyAYQbMQuN3drObE7L9KsoUNTRdjOoUnreI
+# Public by design, so it is safe here.
+FIREBASE_API_KEY=
 
 # Comma-separated. Must match the emails in firestore.rules and storage.rules.
-ADMIN_EMAILS=johan1271@hotmail.com
+ADMIN_EMAILS=
 
 # Cloudflare Pages → Settings → Builds & deployments → Deploy hooks.
-DEPLOY_HOOK_URL=https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/07a2d94a-cfb8-4aa3-bd74-199a30f4e796
+# Treat as a secret: leave it empty here, fill it only in .dev.vars.
+DEPLOY_HOOK_URL=
