@@ -1,0 +1,94 @@
+---
+// Product list. The rows are cloned from #row-template by src/lib/admin/app.js,
+// which is what keeps the scoped styles below applying to them.
+---
+
+<section id="list-view" hidden>
+  <div class="bar">
+    <button class="btn" type="button" id="new">+ Nueva prenda</button>
+    <button class="btn btn--ghost" type="button" id="publish">Publicar en la web</button>
+  </div>
+
+  <p class="msg" id="list-status">Cargando…</p>
+
+  <table class="grid-table" id="table" hidden>
+    <thead>
+      <tr>
+        <th>SKU</th>
+        <th>Prenda</th>
+        <th>Precio</th>
+        <th>Stock</th>
+        <th>Fotos</th>
+        <th>Estado</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <div class="log" id="log" hidden></div>
+</section>
+
+<template id="row-template">
+  <tr>
+    <td data-cell="sku"></td>
+    <td data-cell="name"></td>
+    <td data-cell="price"></td>
+    <td data-cell="stock"></td>
+    <td data-cell="photos"></td>
+    <td><span class="pill" data-cell="state"></span></td>
+    <td class="row-actions">
+      <button class="btn btn--ghost btn--mini" type="button" data-act="edit">Editar</button>
+      <button class="btn btn--ghost btn--mini" type="button" data-act="remove">Borrar</button>
+    </td>
+  </tr>
+</template>
+
+<style>
+  .grid-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+  .grid-table th {
+    text-align: left;
+    font-family: var(--font-label);
+    font-size: 0.68rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--indigo);
+    border-bottom: 1px solid var(--ink);
+    padding: 0.45rem 0.5rem;
+  }
+  .grid-table td {
+    border-bottom: 1px solid var(--paper-deep);
+    padding: 0.5rem;
+    vertical-align: middle;
+  }
+  .grid-table tr.is-hidden td {
+    opacity: 0.55;
+  }
+  .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .pill {
+    font-family: var(--font-label);
+    font-size: 0.65rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 0.1rem 0.4rem;
+    border: 1px solid currentColor;
+  }
+  .pill--on {
+    color: var(--indigo);
+  }
+  .pill--off {
+    color: #79766c;
+  }
+  .pill--out {
+    color: var(--fuchsia);
+  }
+</style>

@@ -1,0 +1,91 @@
+---
+// Create / edit form. Field ids are read by src/lib/admin/app.js via its FIELDS
+// list, so an id here of the form `f-<key>` is the contract between the two.
+import PhotoPicker from './PhotoPicker.astro';
+---
+
+<section id="form-view" hidden>
+  <h2 id="form-title">Nueva prenda</h2>
+
+  <div class="two">
+    <label class="field">
+      <span class="label">SKU *</span>
+      <input class="input" id="f-sku" placeholder="CAM-001" />
+      <small class="hint">Mayúsculas, números y guiones. No se puede cambiar después.</small>
+    </label>
+    <label class="field">
+      <span class="label">Categoría *</span>
+      <input class="input" id="f-category" list="categories" placeholder="jeans" />
+      <datalist id="categories">
+        <option value="jeans"></option><option value="pantalones"></option>
+        <option value="shorts"></option><option value="faldas"></option>
+        <option value="camisas"></option><option value="blusas"></option>
+        <option value="camisetas"></option><option value="chaquetas"></option>
+        <option value="vestidos"></option><option value="sandalias"></option>
+        <option value="tenis"></option><option value="zapatos"></option>
+        <option value="botas"></option>
+      </datalist>
+      <small class="hint">Define qué tabla de tallas se muestra.</small>
+    </label>
+  </div>
+
+  <label class="field">
+    <span class="label">Nombre *</span>
+    <input class="input" id="f-name" placeholder="Jean Levi's 501 azul medio" />
+  </label>
+
+  <label class="field">
+    <span class="label">Descripción</span>
+    <textarea class="input" id="f-description" rows="3"></textarea>
+  </label>
+
+  <div class="two">
+    <label class="field">
+      <span class="label">Precio *</span>
+      <input class="input" id="f-price" type="number" min="0" step="1000" placeholder="135000" />
+    </label>
+    <label class="field">
+      <span class="label">Precio antes</span>
+      <input class="input" id="f-priceBefore" type="number" min="0" step="1000" />
+      <small class="hint">Si es mayor que el precio, sale el sello de descuento.</small>
+    </label>
+  </div>
+
+  <div class="two">
+    <label class="field">
+      <span class="label">Marca</span>
+      <input class="input" id="f-brand" placeholder="Levi's" />
+    </label>
+    <label class="field">
+      <span class="label">Stock *</span>
+      <input class="input" id="f-stock" type="number" min="0" step="1" value="1" />
+      <small class="hint">En 0 la prenda sale como Agotado.</small>
+    </label>
+  </div>
+
+  <label class="field">
+    <span class="label">Tallas</span>
+    <input class="input" id="f-sizes" placeholder="28, 30, 32" />
+    <small class="hint">Separadas por coma. Vacío = talla única.</small>
+  </label>
+
+  <label class="field">
+    <span class="label">URL de guía de tallas</span>
+    <input class="input" id="f-sizeGuideUrl" type="url" placeholder="opcional" />
+    <small class="hint">Si la dejas vacía se usa la tabla interna de la categoría.</small>
+  </label>
+
+  <label class="check">
+    <input type="checkbox" id="f-active" checked />
+    <span>Publicada (visible en el catálogo)</span>
+  </label>
+
+  <PhotoPicker />
+
+  <div class="bar">
+    <button class="btn btn--go" type="button" id="save">Guardar</button>
+    <button class="btn btn--ghost" type="button" id="cancel">Cancelar</button>
+  </div>
+  <p class="msg msg--bad" id="form-error" hidden></p>
+  <div class="log" id="form-log" hidden></div>
+</section>

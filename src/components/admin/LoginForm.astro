@@ -1,0 +1,23 @@
+---
+// Sign-in gate. Styling comes from src/styles/admin.css — nothing here is
+// specific enough to earn a scoped <style>.
+---
+
+<form id="login">
+  <label class="field">
+    <span class="label">Correo</span>
+    <input class="input" type="email" id="email" autocomplete="username" required />
+  </label>
+  <label class="field">
+    <span class="label">Contraseña</span>
+    <input
+      class="input"
+      type="password"
+      id="password"
+      autocomplete="current-password"
+      required
+    />
+  </label>
+  <button class="btn" type="submit">Entrar</button>
+  <p class="msg msg--bad" id="login-error" hidden></p>
+</form>

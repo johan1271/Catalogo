@@ -1,0 +1,102 @@
+---
+// Photo chooser and reorder list. Items are cloned from #shot-template by
+// src/lib/admin/app.js so they keep matching the scoped styles below.
+---
+
+<div class="field">
+  <span class="label">Fotos *</span>
+  <p class="hint">
+    La primera es la portada. Se redimensionan en tu navegador antes de subir,
+    así que puedes usarlas tal como salen del celular.
+  </p>
+  <label class="drop" id="drop">
+    <input type="file" id="files" accept="image/*" multiple hidden />
+    <span>Arrastra las fotos aquí, o haz clic para elegirlas</span>
+  </label>
+  <ol class="shots" id="shots"></ol>
+</div>
+
+<template id="shot-template">
+  <li class="shot">
+    <span class="shot__n" data-cell="n"></span>
+    <img alt="" />
+    <!-- prettier-ignore -->
+    <span class="shot__name"><span data-cell="name"></span><span class="shot__cover" data-cell="cover"> portada</span></span>
+    <button class="mini" type="button" data-act="up">↑</button>
+    <button class="mini" type="button" data-act="down">↓</button>
+    <button class="mini" type="button" data-act="remove">✕</button>
+  </li>
+</template>
+
+<style>
+  .drop {
+    display: grid;
+    place-items: center;
+    text-align: center;
+    min-height: 6rem;
+    padding: 1rem;
+    border: 2px dashed var(--indigo-soft);
+    background: var(--white);
+    color: var(--indigo);
+    cursor: pointer;
+    font-size: 0.88rem;
+  }
+  .drop.is-over {
+    border-color: var(--fuchsia);
+    background: var(--wash);
+  }
+  .shots {
+    list-style: none;
+    margin: 0.7rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.45rem;
+  }
+  .shot {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    border: 1px solid var(--paper-deep);
+    background: var(--white);
+    padding: 0.4rem;
+  }
+  .shot img {
+    width: 48px;
+    height: 64px;
+    object-fit: cover;
+    flex: 0 0 auto;
+  }
+  .shot__n {
+    font-family: var(--font-label);
+    font-size: 0.7rem;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 0.1rem 0.4rem;
+    flex: 0 0 auto;
+  }
+  .shot__name {
+    flex: 1;
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+  }
+  .shot__cover {
+    font-family: var(--font-label);
+    font-size: 0.62rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fuchsia);
+  }
+  .mini {
+    border: 1px solid var(--ink);
+    background: transparent;
+    width: 1.7rem;
+    height: 1.7rem;
+    cursor: pointer;
+    flex: 0 0 auto;
+    line-height: 1;
+  }
+  .mini:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+</style>
